@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+*.tmp
+data/custom_prompts.json
+data/custom_links.json
+data/predictions.json
+data/settings.json
+data/hook_state.json

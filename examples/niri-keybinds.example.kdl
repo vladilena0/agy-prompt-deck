@@ -1,0 +1,6 @@
+// Add inside binds { ... } in ~/.config/niri/cfg/keybinds.kdl (or config.kdl)
+// Mod+/       : Toggle native GTK4 floating prompt picker (preview, search, fill slots, Enter to copy)
+// Mod+Shift+/ : Instant copy top-1 predicted prompt to Wayland clipboard (wl-copy + notify-send)
+
+Mod+Slash       repeat=false hotkey-overlay-title="Open Prompt Picker (Antigravity)" { spawn-sh "python3 -B -X utf8 \"$HOME/.gemini/config/plugins/prompt-deck/scripts/picker_gui.py\""; }
+Mod+Shift+Slash repeat=false hotkey-overlay-title="Quick Copy Predicted Prompt #1 (Antigravity)" { spawn-sh "python3 -B -X utf8 \"$HOME/.gemini/config/plugins/prompt-deck/scripts/copy_prediction.py\" --index 1"; }

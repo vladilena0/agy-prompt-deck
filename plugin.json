@@ -1,0 +1,12 @@
+{
+  "name": "prompt-deck",
+  "displayName": "快捷口令面板",
+  "version": "1.2.0",
+  "description": "零膨胀中文快捷口令、双引擎情境预测与本地配方索引面板：Stop Hook 零 Token 情境预测下一句 + PreInvocation 大白话自动升维 + 一键发送/微调/复制，支持自配置本地索引与 GTK4 浮窗选择。",
+  "author": "vladilena0",
+  "repository": "https://github.com/vladilena0/agy-prompt-deck",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开快捷口令面板"
+  ]
+}

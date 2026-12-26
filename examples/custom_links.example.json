@@ -1,0 +1,14 @@
+[
+  {
+    "group": "Notes",
+    "title": "Engineering Cheatsheet",
+    "path": "$HOME/Notes/engineering-cheatsheet.md",
+    "desc": "Supports both $HOME and ~/ path expansion"
+  },
+  {
+    "group": "References",
+    "title": "Design System Tokens",
+    "path": "~/Documents/design/DESIGN.md",
+    "desc": "One-click open in Antigravity side pane"
+  }
+]

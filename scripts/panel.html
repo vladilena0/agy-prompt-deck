@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>快捷口令面板</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: var(--color-background-primary, #f7fafc);
+    --bg-soft: var(--color-background-secondary, #edf3f7);
+    --ink: var(--color-text-primary, #0f1f2e);
+    --muted: var(--color-text-secondary, #465d71);
+    --border: var(--color-border-primary, rgba(15, 31, 46, 0.14));
+    --accent: #3a617e;
+    --accent-ink: #f7fafc;
+    --accent-soft: rgba(58, 97, 126, 0.10);
+    --danger: var(--color-text-danger, #9b2c3b);
+    --radius: 10px;
+    --font: var(--font-sans, system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif);
+    --mono: ui-monospace, "JetBrains Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 12.5px/1.5 var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  @media (min-width: 720px) {
+    body { padding-top: 52px; }
+  }
+  body.is-global {
+    padding: 52px 16px 20px;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  body.is-sidepane {
+    padding: 12px;
+    max-width: none;
+    margin: 0;
+  }
+
+  .top-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 3px;
+  }
+  .top-tabs button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-weight: 600;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .top-tabs button.active {
+    background: var(--bg);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+
+  .engine-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--bg-soft);
+    font-size: 11px;
+  }
+  .toggle-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 9px;
+    background: var(--bg);
+    color: var(--muted);
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+  }
+  .toggle-pill.on {
+    border-color: var(--accent);
+    color: var(--ink);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  .toggle-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border);
+  }
+  .toggle-pill.on .toggle-dot {
+    background: var(--accent);
+  }
+  .kbd-tip {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .predict-box {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 9px 10px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--accent-soft);
+  }
+  .predict-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .predict-title {
+    font-weight: 700;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .predict-meta {
+    font-size: 10.5px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .predict-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 9px;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .predict-reason {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .toolbar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  input[type="search"], input[type="text"], textarea, select {
+    width: 100%;
+    font: inherit;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 9px;
+    outline: none;
+  }
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--accent);
+  }
+  .btn {
+    flex: 0 0 auto;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink);
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 9px;
+    cursor: pointer;
+    transition: opacity 120ms ease, transform 100ms ease, border-color 120ms ease;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+  .btn.danger {
+    color: var(--danger);
+    background: transparent;
+  }
+  .btn.sm { padding: 3px 8px; font-size: 11px; }
+  .btn.ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+    padding: 2px 6px;
+    font-size: 11px;
+  }
+  .btn.ghost:hover { color: var(--ink); border-color: var(--border); }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .chip {
+    font: inherit;
+    font-size: 11px;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 9px;
+    cursor: pointer;
+  }
+  .chip.active {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+
+  .add-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .add-form[hidden] { display: none; }
+  .add-form textarea { min-height: 68px; resize: vertical; }
+
+  .status {
+    font-size: 11.5px;
+    color: var(--muted);
+    min-height: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 9px 10px;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card-title {
+    font-weight: 650;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .tag {
+    flex: 0 0 auto;
+    font-size: 10.5px;
+    color: var(--muted);
+    background: var(--bg-soft);
+    border-radius: 999px;
+    padding: 1px 7px;
+  }
+  .hint {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .prompt-text {
+    font-size: 11.5px;
+    line-height: 1.5;
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: var(--bg-soft);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .inline-edit {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .inline-edit textarea {
+    min-height: 82px;
+    resize: vertical;
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+
+  .group-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 6px 0 2px;
+    letter-spacing: 0.02em;
+  }
+  .link-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 10px;
+    background: var(--bg);
+  }
+  .link-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .link-info strong {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .link-info small {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .link-path {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hidden { display: none !important; }
+  .copy-fallback {
+    width: 100%;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+  <div class="top-tabs" role="tablist">
+    <button type="button" id="tabPrompts" class="active" role="tab" aria-selected="true">快捷口令</button>
+    <button type="button" id="tabLinks" role="tab" aria-selected="false">本地索引</button>
+  </div>
+
+  <div class="engine-bar" id="engineBar">
+    <div class="toggle-group">
+      <button type="button" id="togglePredict" class="toggle-pill on" title="每轮结束后零 Token 预测 0~2 条最契合的下一句">
+        <span class="toggle-dot"></span><span>情境预测</span>
+      </button>
+      <button type="button" id="toggleVibe" class="toggle-pill on" title="用自然中文说大白话时，自动对齐专业工程纪律">
+        <span class="toggle-dot"></span><span>大白话升维</span>
+      </button>
+    </div>
+    <span class="kbd-tip" title="Niri 快捷键：Mod+/ 弹浮窗查看选择，Mod+Shift+/ 直拷第 1 条预测">Mod+/ 浮窗选口令</span>
+  </div>
+
+  <section class="predict-box hidden" id="predictBox" aria-label="情境预测下一句"></section>
+
+  <div class="toolbar">
+    <input id="searchInput" type="search" placeholder="搜索口令、关键词或文件…" aria-label="搜索" />
+    <button type="button" class="btn" id="btnToggleAdd">+ 新增</button>
+  </div>
+
+  <form class="add-form" id="addForm" hidden>
+    <input id="inTitle" type="text" maxlength="80" placeholder="标题（例：先给最小可行方案）" required />
+    <input id="inHint" type="text" maxlength="80" placeholder="什么时候用（可选）" />
+    <input id="inCat" type="text" maxlength="30" value="我的自定义" placeholder="分类" />
+    <textarea id="inText" maxlength="2000" placeholder="口令全文（点发送/复制后直接发给 AI）" required></textarea>
+    <div style="display:flex;gap:6px;justify-content:flex-end;">
+      <button type="button" class="btn sm" id="btnCancelAdd">取消</button>
+      <button type="submit" class="btn primary sm">保存口令</button>
+    </div>
+  </form>
+
+  <div class="chips" id="chipBar"></div>
+  <div class="status" id="statusBox" aria-live="polite">正在连接面板…</div>
+  <input id="copyFallback" class="copy-fallback" type="text" readonly hidden aria-label="手动复制区" />
+
+  <section class="list" id="promptList"></section>
+  <section class="list hidden" id="linkList"></section>
+
+<script>
+(() => {
+  const byId = (id) => document.getElementById(id);
+  const statusBox = byId("statusBox");
+  const chipBar = byId("chipBar");
+  const promptList = byId("promptList");
+  const linkList = byId("linkList");
+  const predictBox = byId("predictBox");
+  const engineBar = byId("engineBar");
+  const togglePredict = byId("togglePredict");
+  const toggleVibe = byId("toggleVibe");
+  const searchInput = byId("searchInput");
+  const addForm = byId("addForm");
+  const btnToggleAdd = byId("btnToggleAdd");
+  const copyFallback = byId("copyFallback");
+
+  const SLOT_RE = /\{\{[^}]+\}\}|<这里[^>]+>/;
+  const pending = new Map();
+  let serial = 0;
+  let hostCapabilities = {};
+  let activeTab = "prompts";
+  let activeCategory = "全部";
+  let lastPredictionStamp = "";
+  let deck = {
+    prompts: [],
+    links: [],
+    predictions: { updatedAt: "", items: [] },
+    settings: { predictEnabled: true, vibeEnhanceEnabled: true },
+  };
+
+  const applyThemeVars = (ctx) => {
+    if (!ctx) return;
+    if (ctx.theme) {
+      document.documentElement.dataset.theme = ctx.theme;
+      document.documentElement.style.colorScheme = ctx.theme;
+    }
+    const vars = ctx.styles && ctx.styles.variables;
+    if (vars && typeof vars === "object") {
+      Object.entries(vars).forEach(([k, v]) => {
+        if (k.startsWith("--") && typeof v === "string") {
+          document.documentElement.style.setProperty(k, v);
+        }
+      });
+    }
+  };
+
+  const rpc = (method, params = {}) => {
+    const id = ++serial;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error("连接超时，请重开面板"));
+      }, 25000);
+      pending.set(id, { resolve, reject, timer });
+      parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+    });
+  };
+
+  window.addEventListener("message", (ev) => {
+    if (ev.source !== parent) return;
+    const msg = ev.data;
+    if (!msg || msg.jsonrpc !== "2.0") return;
+    if (msg.method === "ui/notifications/host-context-changed") {
+      applyThemeVars(msg.params);
+      return;
+    }
+    if (!("id" in msg)) return;
+    const waiter = pending.get(msg.id);
+    if (!waiter) return;
+    clearTimeout(waiter.timer);
+    pending.delete(msg.id);
+    if (msg.error) waiter.reject(new Error(msg.error.message || "RPC 错误"));
+    else waiter.resolve(msg.result);
+  });
+
+  const callTool = async (name, args = {}) => {
+    const res = await rpc("tools/call", { name, arguments: args });
+    if (res && res.isError) {
+      const msg = (res.content && res.content[0] && res.content[0].text) || "调用失败";
+      throw new Error(msg);
+    }
+    return (res && res.structuredContent) || {};
+  };
+
+  const setStatus = (text) => {
+    statusBox.textContent = text;
+  };
+
+  const copyText = async (text, label = "口令") => {
+    copyFallback.hidden = true;
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus(`已复制${label}，可直接粘贴使用`);
+      return;
+    } catch (_) {}
+    copyFallback.hidden = false;
+    copyFallback.value = text;
+    copyFallback.focus();
+    copyFallback.select();
+    try {
+      if (document.execCommand("copy")) {
+        copyFallback.hidden = true;
+        setStatus(`已复制${label}，可直接粘贴使用`);
+        return;
+      }
+    } catch (_) {}
+    setStatus(`请从下方文本框手动复制${label}`);
+  };
+
+  const sendToChat = async (text) => {
+    if (!hostCapabilities || !hostCapabilities.message) {
+      await copyText(text, "口令（当前视图不支持直发）");
+      return;
+    }
+    try {
+      await rpc("ui/message", {
+        role: "user",
+        content: [{ type: "text", text }],
+      });
+      setStatus("已发送到当前对话");
+    } catch (err) {
+      setStatus(`直发失败，已改用复制：${err.message}`);
+      await copyText(text, "口令");
+    }
+  };
+
+  const openLocalFile = async (absPath) => {
+    const uri = "file://" + encodeURI(absPath);
+    try {
+      const res = await rpc("com.google.antigravity/toggle-aux-pane", {
+        tabType: "fileView",
+        uri,
+      });
+      if (res && res.isError) {
+        await copyText(absPath, "文件路径（侧栏不支持直接打开）");
+      } else {
+        setStatus(`已在侧栏打开：${absPath.split("/").pop()}`);
+      }
+    } catch (_) {
+      await copyText(absPath, "文件路径");
+    }
+  };
+
+  const renderSettings = () => {
+    const s = deck.settings || { predictEnabled: true, vibeEnhanceEnabled: true };
+    togglePredict.classList.toggle("on", Boolean(s.predictEnabled));
+    togglePredict.setAttribute("aria-pressed", String(Boolean(s.predictEnabled)));
+    toggleVibe.classList.toggle("on", Boolean(s.vibeEnhanceEnabled));
+    toggleVibe.setAttribute("aria-pressed", String(Boolean(s.vibeEnhanceEnabled)));
+  };
+
+  const buildActionBlock = (text, opts = {}) => {
+    const canSend = Boolean(hostCapabilities && hostCapabilities.message);
+    const hasSlot = SLOT_RE.test(text);
+
+    const editBox = document.createElement("div");
+    editBox.className = "inline-edit hidden";
+    const editArea = document.createElement("textarea");
+    editArea.maxLength = 2000;
+    editArea.value = text;
+    const editActions = document.createElement("div");
+    editActions.className = "actions";
+
+    const openInlineEdit = () => {
+      editBox.classList.remove("hidden");
+      editArea.focus();
+      const m = editArea.value.match(SLOT_RE);
+      if (m && typeof m.index === "number") {
+        editArea.setSelectionRange(m.index, m.index + m[0].length);
+      }
+    };
+
+    if (canSend) {
+      const sendEditedBtn = document.createElement("button");
+      sendEditedBtn.type = "button";
+      sendEditedBtn.className = "btn primary sm";
+      sendEditedBtn.textContent = "发送修改版";
+      sendEditedBtn.addEventListener("click", () => sendToChat(editArea.value.trim()));
+      editActions.append(sendEditedBtn);
+    }
+    const copyEditedBtn = document.createElement("button");
+    copyEditedBtn.type = "button";
+    copyEditedBtn.className = canSend ? "btn sm" : "btn primary sm";
+    copyEditedBtn.textContent = "复制修改版";
+    copyEditedBtn.addEventListener("click", () => copyText(editArea.value.trim()));
+    const closeEditBtn = document.createElement("button");
+    closeEditBtn.type = "button";
+    closeEditBtn.className = "btn sm";
+    closeEditBtn.textContent = "收起";
+    closeEditBtn.addEventListener("click", () => editBox.classList.add("hidden"));
+    editActions.append(copyEditedBtn, closeEditBtn);
+    editBox.append(editArea, editActions);
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    if (canSend) {
+      const sendBtn = document.createElement("button");
+      sendBtn.type = "button";
+      sendBtn.className = "btn primary sm";
+      sendBtn.textContent = hasSlot ? "填槽并发送" : "发送到对话";
+      sendBtn.addEventListener("click", () => {
+        if (hasSlot) {
+          openInlineEdit();
+          setStatus("请先替换高亮占位符，再点「发送修改版」");
+        } else {
+          sendToChat(text);
+        }
+      });
+      actions.append(sendBtn);
+    }
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = canSend ? "btn sm" : "btn primary sm";
+    copyBtn.textContent = "复制口令";
+    copyBtn.addEventListener("click", () => copyText(text));
+    actions.append(copyBtn);
+
+    const tweakBtn = document.createElement("button");
+    tweakBtn.type = "button";
+    tweakBtn.className = "btn sm";
+    tweakBtn.textContent = "微调";
+    tweakBtn.addEventListener("click", () => {
+      if (editBox.classList.contains("hidden")) openInlineEdit();
+      else editBox.classList.add("hidden");
+    });
+    actions.append(tweakBtn);
+
+    if (opts.onDelete) {
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn danger sm";
+      delBtn.textContent = "删除";
+      delBtn.addEventListener("click", opts.onDelete);
+      actions.append(delBtn);
+    }
+
+    return { actions, editBox };
+  };
+
+  const renderPredictions = () => {
+    predictBox.replaceChildren();
+    const s = deck.settings || {};
+    const preds = (deck.predictions && deck.predictions.items) || [];
+    const searching = Boolean(searchInput.value.trim());
+    if (activeTab !== "prompts" || searching || !s.predictEnabled || !preds.length) {
+      predictBox.classList.add("hidden");
+      return;
+    }
+    predictBox.classList.remove("hidden");
+
+    const head = document.createElement("div");
+    head.className = "predict-head";
+    const title = document.createElement("div");
+    title.className = "predict-title";
+    const ctxTok = deck.predictions.contextTokens || 0;
+    const tokTag = ctxTok >= 1000 ? ` · ${Math.round(ctxTok / 1000)}k tok` : "";
+    title.innerHTML = `<span>🎯 猜你下一句</span><span class="predict-meta">${preds.length} 条建议${tokTag}</span>`;
+
+    const dismissBtn = document.createElement("button");
+    dismissBtn.type = "button";
+    dismissBtn.className = "btn ghost";
+    dismissBtn.textContent = "× 忽略";
+    dismissBtn.addEventListener("click", async () => {
+      try {
+        const res = await callTool("dismiss_predictions");
+        deck.predictions = res.predictions || { updatedAt: "", items: [] };
+        lastPredictionStamp = deck.predictions.updatedAt || "";
+        renderPredictions();
+        setStatus("已隐藏本次情境建议");
+      } catch (err) {
+        setStatus(err.message);
+      }
+    });
+    head.append(title, dismissBtn);
+    predictBox.append(head);
+
+    preds.forEach((item, idx) => {
+      const card = document.createElement("article");
+      card.className = "predict-card";
+
+      const ch = document.createElement("div");
+      ch.className = "card-head";
+      const ct = document.createElement("div");
+      ct.className = "card-title";
+      ct.textContent = item.title;
+      const badge = document.createElement("span");
+      badge.className = "tag";
+      badge.textContent = idx === 0 ? "首选 · Mod+Shift+/ 直拷" : "备选 · Mod+/ 可选";
+      ch.append(ct, badge);
+
+      const reason = document.createElement("div");
+      reason.className = "predict-reason";
+      reason.textContent = item.reason;
+
+      const body = document.createElement("div");
+      body.className = "prompt-text";
+      body.textContent = item.text;
+
+      const { actions, editBox } = buildActionBlock(item.text);
+      card.append(ch, reason, body, actions, editBox);
+      predictBox.append(card);
+    });
+  };
+
+  const renderChips = () => {
+    chipBar.replaceChildren();
+    if (activeTab !== "prompts") {
+      chipBar.classList.add("hidden");
+      return;
+    }
+    chipBar.classList.remove("hidden");
+    const cats = ["全部", ...Array.from(new Set(deck.prompts.map((p) => p.category)))];
+    if (!cats.includes(activeCategory)) activeCategory = "全部";
+    cats.forEach((cat) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip" + (cat === activeCategory ? " active" : "");
+      btn.textContent = cat;
+      btn.addEventListener("click", () => {
+        activeCategory = cat;
+        renderChips();
+        renderPrompts();
+      });
+      chipBar.append(btn);
+    });
+  };
+
+  const renderPrompts = () => {
+    promptList.replaceChildren();
+    const q = searchInput.value.trim().toLowerCase();
+    const items = deck.prompts.filter((p) => {
+      if (activeCategory !== "全部" && p.category !== activeCategory) return false;
+      if (!q) return true;
+      return `${p.title} ${p.hint} ${p.category} ${p.text}`.toLowerCase().includes(q);
+    });
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "hint";
+      empty.textContent = "没有匹配的口令，可以换个关键词或点右上角「+ 新增」。";
+      promptList.append(empty);
+      return;
+    }
+    items.forEach((p) => {
+      const card = document.createElement("article");
+      card.className = "card";
+
+      const head = document.createElement("div");
+      head.className = "card-head";
+      const title = document.createElement("div");
+      title.className = "card-title";
+      title.textContent = p.title;
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = p.category;
+      head.append(title, tag);
+
+      const hint = document.createElement("div");
+      hint.className = "hint";
+      hint.textContent = p.hint;
+
+      const body = document.createElement("div");
+      body.className = "prompt-text";
+      body.textContent = p.text;
+
+      const { actions, editBox } = buildActionBlock(p.text, {
+        onDelete: p.custom
+          ? async () => {
+              try {
+                await callTool("delete_prompt", { id: p.id });
+                await refresh();
+                setStatus(`已删除「${p.title}」`);
+              } catch (err) {
+                setStatus(err.message);
+              }
+            }
+          : null,
+      });
+
+      card.append(head, hint, body, actions, editBox);
+      promptList.append(card);
+    });
+  };
+
+  const renderLinks = () => {
+    linkList.replaceChildren();
+    const q = searchInput.value.trim().toLowerCase();
+    const items = deck.links.filter((l) => {
+      if (!q) return true;
+      return `${l.group} ${l.title} ${l.desc} ${l.path}`.toLowerCase().includes(q);
+    });
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "hint";
+      empty.textContent = q
+        ? "没有匹配的索引文件。"
+        : `尚未配置本地索引。可在 ${deck.customLinksPath || "${PLUGIN_DATA}/custom_links.json"} 写入 JSON 数组（支持 ~/ 与 $HOME 路径），重启或刷新面板即显示。`;
+      linkList.append(empty);
+      return;
+    }
+    const groups = Array.from(new Set(items.map((l) => l.group)));
+    groups.forEach((group) => {
+      const gt = document.createElement("div");
+      gt.className = "group-title";
+      gt.textContent = group;
+      linkList.append(gt);
+
+      items
+        .filter((l) => l.group === group)
+        .forEach((l) => {
+          const row = document.createElement("div");
+          row.className = "link-card";
+
+          const info = document.createElement("div");
+          info.className = "link-info";
+          const strong = document.createElement("strong");
+          strong.textContent = l.title;
+          const small = document.createElement("small");
+          small.textContent = l.desc;
+          const pth = document.createElement("div");
+          pth.className = "link-path";
+          pth.textContent = l.path;
+          info.append(strong, small, pth);
+
+          const btns = document.createElement("div");
+          btns.style.display = "flex";
+          btns.style.flexDirection = "column";
+          btns.style.gap = "4px";
+          const openBtn = document.createElement("button");
+          openBtn.type = "button";
+          openBtn.className = "btn primary sm";
+          openBtn.textContent = "打开";
+          openBtn.addEventListener("click", () => openLocalFile(l.path));
+
+          const copyBtn = document.createElement("button");
+          copyBtn.type = "button";
+          copyBtn.className = "btn sm";
+          copyBtn.textContent = "路径";
+          copyBtn.addEventListener("click", () => copyText(l.path, "路径"));
+
+          btns.append(openBtn, copyBtn);
+          row.append(info, btns);
+          linkList.append(row);
+        });
+    });
+  };
+
+  const switchTab = (tab) => {
+    activeTab = tab;
+    const isPrompts = tab === "prompts";
+    byId("tabPrompts").classList.toggle("active", isPrompts);
+    byId("tabLinks").classList.toggle("active", !isPrompts);
+    byId("tabPrompts").setAttribute("aria-selected", String(isPrompts));
+    byId("tabLinks").setAttribute("aria-selected", String(!isPrompts));
+    promptList.classList.toggle("hidden", !isPrompts);
+    linkList.classList.toggle("hidden", isPrompts);
+    engineBar.classList.toggle("hidden", !isPrompts);
+    btnToggleAdd.classList.toggle("hidden", !isPrompts);
+    if (!isPrompts) addForm.hidden = true;
+    renderPredictions();
+    renderChips();
+    if (isPrompts) renderPrompts();
+    else renderLinks();
+  };
+
+  const refresh = async () => {
+    deck = await callTool("get_deck");
+    lastPredictionStamp = (deck.predictions && deck.predictions.updatedAt) || "";
+    renderSettings();
+    renderPredictions();
+    renderChips();
+    renderPrompts();
+    renderLinks();
+    const pCount = (deck.predictions && deck.predictions.items && deck.predictions.items.length) || 0;
+    const predHint = pCount ? ` · 🎯 ${pCount} 条情境推荐` : "";
+    setStatus(
+      `已加载 ${deck.prompts.length} 条口令 · ${deck.links.length} 个索引${predHint}` +
+      (hostCapabilities && hostCapabilities.message ? "（可一键直发）" : "（点击即复制）")
+    );
+  };
+
+  // 仅当页面可见且未在编辑文本框时，安静检查是否有新预测（不重绘下方列表，零闪烁）
+  const pollPredictions = async () => {
+    if (document.visibilityState !== "visible") return;
+    if (document.activeElement && document.activeElement.tagName === "TEXTAREA") return;
+    try {
+      const latest = await callTool("get_deck");
+      const stamp = (latest.predictions && latest.predictions.updatedAt) || "";
+      if (stamp !== lastPredictionStamp) {
+        lastPredictionStamp = stamp;
+        deck.predictions = latest.predictions || { updatedAt: "", items: [] };
+        deck.settings = latest.settings || deck.settings;
+        renderSettings();
+        renderPredictions();
+      }
+    } catch (_) {}
+  };
+
+  togglePredict.addEventListener("click", async () => {
+    const next = !(deck.settings && deck.settings.predictEnabled);
+    try {
+      const res = await callTool("update_settings", { predictEnabled: next });
+      deck.settings = res.settings || deck.settings;
+      deck.predictions = res.predictions || deck.predictions;
+      lastPredictionStamp = (deck.predictions && deck.predictions.updatedAt) || "";
+      renderSettings();
+      renderPredictions();
+      setStatus(next ? "已开启「情境预测」（每轮结束零 Token 推荐）" : "已关闭「情境预测」");
+    } catch (err) {
+      setStatus(err.message);
+    }
+  });
+
+  toggleVibe.addEventListener("click", async () => {
+    const next = !(deck.settings && deck.settings.vibeEnhanceEnabled);
+    try {
+      const res = await callTool("update_settings", { vibeEnhanceEnabled: next });
+      deck.settings = res.settings || deck.settings;
+      renderSettings();
+      setStatus(next ? "已开启「大白话升维」（自然中文自动对齐专业约束）" : "已关闭「大白话升维」");
+    } catch (err) {
+      setStatus(err.message);
+    }
+  });
+
+  byId("tabPrompts").addEventListener("click", () => switchTab("prompts"));
+  byId("tabLinks").addEventListener("click", () => switchTab("links"));
+  searchInput.addEventListener("input", () => {
+    if (activeTab === "prompts") {
+      renderPredictions();
+      renderPrompts();
+    } else {
+      renderLinks();
+    }
+  });
+  btnToggleAdd.addEventListener("click", () => {
+    addForm.hidden = !addForm.hidden;
+  });
+  byId("btnCancelAdd").addEventListener("click", () => {
+    addForm.hidden = true;
+  });
+  addForm.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      await callTool("save_prompt", {
+        title: byId("inTitle").value.trim(),
+        hint: byId("inHint").value.trim(),
+        category: byId("inCat").value.trim() || "我的自定义",
+        text: byId("inText").value.trim(),
+      });
+      addForm.reset();
+      byId("inCat").value = "我的自定义";
+      addForm.hidden = true;
+      await refresh();
+      setStatus("已保存自定义口令");
+    } catch (err) {
+      setStatus(err.message);
+    }
+  });
+
+  window.addEventListener("focus", pollPredictions);
+  document.addEventListener("visibilitychange", pollPredictions);
+  setInterval(pollPredictions, 4000);
+
+  (async () => {
+    try {
+      const init = await rpc("ui/initialize", {
+        appInfo: { name: "prompt-deck", version: "1.2.0" },
+        appCapabilities: {},
+        protocolVersion: "2026-01-26",
+      });
+      hostCapabilities = (init && init.hostCapabilities) || {};
+      const inSidePane = Boolean(hostCapabilities && hostCapabilities.message);
+      document.body.classList.toggle("is-sidepane", inSidePane);
+      document.body.classList.toggle("is-global", !inSidePane);
+      applyThemeVars(init && init.hostContext);
+      parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} }, "*");
+      await refresh();
+    } catch (err) {
+      setStatus(`初始化失败：${err.message}`);
+    }
+  })();
+})();
+</script>
+</body>
+</html>

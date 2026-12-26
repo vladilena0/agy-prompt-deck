@@ -1,0 +1,18 @@
+{
+  "prompt-deck-context": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 -B -X utf8 ./scripts/hook_pre_invocation.py",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 -B -X utf8 ./scripts/hook_stop.py",
+        "timeout": 5
+      }
+    ]
+  }
+}
