@@ -471,6 +471,131 @@ class TestEngineBPreInvocationVibeRouter(unittest.TestCase):
         )
         self.assertEqual(out2, {})
 
+    def test_skip_if_is_case_insensitive_for_unslop(self) -> None:
+        # skip_if 包含 "去 AI 味："（大写），大小写混用时必须正确跳过（防重复注入面板口令）
+        out_formal = engine.run_pre_invocation_nudge(
+            {
+                "conversationId": "c-case-formal",
+                "invocationNum": 0,
+                "lastUserInput": "把这段总结去 ai 味：帮我精简成三点结论",
+            },
+            data_dir=self.data_dir,
+        )
+        self.assertEqual(out_formal, {})
+
+        # 普通大白话带空格的「去 AI 味」+ 动作词，应正常命中而不被误跳过
+        out_casual = engine.run_pre_invocation_nudge(
+            {
+                "conversationId": "c-case-casual",
+                "invocationNum": 0,
+                "lastUserInput": "请把这段总结去 AI 味并润色一下",
+            },
+            data_dir=self.data_dir,
+        )
+        self.assertIn("injectSteps", out_casual)
+        self.assertIn("文案去 AI 味", out_casual["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+    def test_ignores_quoted_code_blocks_and_topic_mentions(self) -> None:
+        false_cases = (
+            "1可以，另外去ai味我的vault插件里也有2这三个是否跟我当前vaultpulse插件重合呢3暂不",
+            "@[Quote] ⚡ 已自动对齐「去 AI 味」纪律 这是怎么触发的",
+            "```python\n# 改了两次还是不行，查一下假设是不是错了\n```\n帮我格式化这段代码",
+            "看了一篇讲页面去ai味的文章，顺便问下这是啥插件",
+            "黑盒测是什么意思，平时什么时候用",
+            "对比一下这两个文件有哪些不同行",
+        )
+        for idx, text in enumerate(false_cases):
+            out = engine.run_pre_invocation_nudge(
+                {"conversationId": f"c-neg-{idx}", "invocationNum": 0, "lastUserInput": text},
+                data_dir=self.data_dir,
+            )
+            self.assertEqual(out, {}, f"Should not false-trigger for: {text}")
+
+    def test_splits_ui_unslop_and_text_unslop(self) -> None:
+        ui_out = engine.run_pre_invocation_nudge(
+            {
+                "conversationId": "c-ui-unslop",
+                "invocationNum": 0,
+                "lastUserInput": "帮我把这个后台页面去ai味，去掉塑料感和多余边框",
+            },
+            data_dir=self.data_dir,
+        )
+        self.assertIn("injectSteps", ui_out)
+        ui_msg = ui_out["injectSteps"][0]["systemMessage"]["systemMessage"]
+        self.assertIn("UI 去 AI 味", ui_msg)
+
+        txt_out = engine.run_pre_invocation_nudge(
+            {
+                "conversationId": "c-txt-unslop",
+                "invocationNum": 0,
+                "lastUserInput": "这段总结太ai了，帮我润色改写得克制一点",
+            },
+            data_dir=self.data_dir,
+        )
+        self.assertIn("injectSteps", txt_out)
+        txt_msg = txt_out["injectSteps"][0]["systemMessage"]["systemMessage"]
+        self.assertIn("文案去 AI 味", txt_msg)
+
+        direct_out = engine.run_pre_invocation_nudge(
+            {
+                "conversationId": "c-txt-direct",
+                "invocationNum": 0,
+                "lastUserInput": "别写废话了，直接说人话把核心结论列出来",
+            },
+            data_dir=self.data_dir,
+        )
+        self.assertIn("injectSteps", direct_out)
+        self.assertIn("文案去 AI 味", direct_out["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+    def test_matches_five_new_high_frequency_vibes(self) -> None:
+        cases = (
+            ("c-arena", "这个架构难题给我出两三个方案对比一下优缺点再选", "多方案竞技择优"),
+            ("c-how-why", "改之前先帮我搞清楚现在怎么跑的，再查查当初为啥这样写", "先查现状与历史"),
+            ("c-blast", "改这个公共接口会不会影响别的地方，帮我查一下调用方", "波及范围核查"),
+            ("c-lazy", "这块模块重构别搞太复杂，能删就删尽量少改代码", "极简改动"),
+            ("c-reframe", "这个需求我有点模糊，先用专业术语帮我理顺问题", "术语重述与拔高"),
+        )
+        for cid, text, expected_substr in cases:
+            out = engine.run_pre_invocation_nudge(
+                {"conversationId": cid, "invocationNum": 0, "lastUserInput": text},
+                data_dir=self.data_dir,
+            )
+            self.assertIn("injectSteps", out, f"Expected match for: {text}")
+            msg = out["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn(expected_substr, msg)
+
+    def test_vibe_same_rule_cooldown_prevents_back_to_back_nagging(self) -> None:
+        cid = "c-cool-vibe"
+        # Turn 1: 命中实证验收
+        out1 = engine.run_pre_invocation_nudge(
+            {"conversationId": cid, "invocationNum": 0, "lastUserInput": "别光说改好了，跑给我看拿出证据"},
+            data_dir=self.data_dir,
+        )
+        self.assertIn("injectSteps", out1)
+
+        # Turn 2: 连续命中同一条规则 -> 冷却静默
+        out2 = engine.run_pre_invocation_nudge(
+            {"conversationId": cid, "invocationNum": 0, "lastUserInput": "还是别口头保证，再证明一下给我看"},
+            data_dir=self.data_dir,
+        )
+        self.assertEqual(out2, {})
+
+        # Turn 3: 改口触发另一条规则（不在冷却中）-> 正常命中
+        out3 = engine.run_pre_invocation_nudge(
+            {"conversationId": cid, "invocationNum": 0, "lastUserInput": "以后别再犯同样问题了，加个自动检查拦住"},
+            data_dir=self.data_dir,
+        )
+        self.assertIn("injectSteps", out3)
+        self.assertIn("左移", out3["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+        # Turn 4: 冷却期满（距 Turn 1 已隔 2 轮）-> prove-it 可再次触发
+        out4 = engine.run_pre_invocation_nudge(
+            {"conversationId": cid, "invocationNum": 0, "lastUserInput": "别光说好了，把运行结果跑给我看"},
+            data_dir=self.data_dir,
+        )
+        self.assertIn("injectSteps", out4)
+        self.assertIn("实证", out4["injectSteps"][0]["systemMessage"]["systemMessage"])
+
 
 class TestPickerGuiData(unittest.TestCase):
     def setUp(self) -> None:

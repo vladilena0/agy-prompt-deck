@@ -24,6 +24,7 @@ COMPACT_TOKEN_THRESHOLD = 140_000
 COMPACT_TURN_THRESHOLD = 18
 COMPACT_COOLDOWN_TURNS = 8
 DEFAULT_COOLDOWN_TURNS = 3
+VIBE_COOLDOWN_TURNS = 2
 MAX_TRACKED_CONVERSATIONS = 50
 
 CODE_EXTS = {
@@ -40,6 +41,12 @@ DEFAULT_SETTINGS = {
 
 SLOT_RE = re.compile(r"\{\{[^}]+\}\}|<这里[^>]+>")
 USER_REQ_RE = re.compile(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", re.S)
+FENCED_CODE_RE = re.compile(r"```[\s\S]*?```")
+INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+BLOCKQUOTE_LINE_RE = re.compile(r"(?m)^\s*>.*$")
+QUOTE_TAG_RE = re.compile(r"@\[[^\]]+\]")
+URL_RE = re.compile(r"https?://\S+")
+VIBE_SELF_ECHO_CUES = ("已自动对齐", "[prompt-deck")
 
 # 纠错/不满/未生效信号（避免与普通概念问答混淆）
 CORRECTION_CUES = (
@@ -171,6 +178,7 @@ VIBE_RULES: tuple[dict[str, Any], ...] = (
             ("带着答案", "对话污染", "上下文污染", "黑盒测", "空白会话测", "零上下文测"),
         ],
         "skip_if": ("invoke_subagent", "零上下文黑盒实测"),
+        "exclude_if": ("什么意思", "是什么", "怎么触发", "插件里"),
         "system": (
             "[prompt-deck 意图对齐·零上下文黑盒实测] 禁止在已被历史讨论污染的当前会话自测；"
             "请使用 invoke_subagent(TypeName=\"self\") 拉起空白子会话，仅传入原始输入做冷启动实测并原样返回结果。"
@@ -178,17 +186,110 @@ VIBE_RULES: tuple[dict[str, Any], ...] = (
         "badge": "> ⚡ 已自动对齐「**零上下文黑盒实测**」纪律（拉空白子会话防带着答案答题，可在快捷口令面板关闭）",
     },
     {
-        "id": "unslop",
-        "title": "去 AI 味",
-        "any_groups": [
-            ("去ai味", "去 ai 味", "太ai了", "像机器写的", "别写废话", "说人话", "别吹"),
+        "id": "arena",
+        "title": "多方案竞技择优",
+        "all_groups": [
+            ("两三个方案", "几个方案", "多种方案", "多套方案", "不同方案", "不同思路", "别的思路", "其他方案", "多出几版"),
+            ("对比", "比一下", "比一比", "评分", "挑", "选", "择优", "优缺点", "权衡"),
         ],
-        "skip_if": ("去 AI 味", "夸张形容词"),
+        "skip_if": ("多方案竞技", "截然不同的方案"),
         "system": (
-            "[prompt-deck 意图对齐·去 AI 味] 删掉夸张形容词、客套话与「显著/大幅」等模糊词，"
+            "[prompt-deck 意图对齐·多方案竞技择优] 先独立提出 2~3 种结构差异明显的方案，"
+            "按简单度、稳定性与改动成本逐项对比评分，选出最优底座并只嫁接落选方案的 1~2 处亮点。"
+        ),
+        "badge": "> ⚡ 已自动对齐「**多方案竞技择优**」纪律（先出 2~3 套差异方案评分择优，可在快捷口令面板关闭）",
+    },
+    {
+        "id": "how-why",
+        "title": "先查现状与历史",
+        "all_groups": [
+            ("先别改", "先摸底", "先搞清楚", "先弄明白", "改之前", "动之前", "先查清楚", "先查一下"),
+            ("怎么跑", "怎么工作", "怎么流转", "为啥这样写", "为什么这样写", "当初为啥", "当初为什么", "git 历史", "git历史", "原来怎么"),
+        ],
+        "skip_if": ("先查怎么跑", "翻 git 历史"),
+        "system": (
+            "[prompt-deck 意图对齐·先查现状与历史] 保持只读，先厘清现有调用链与运行机制，"
+            "必要时翻查 git 历史确认原有防坑意图，完全弄清前不要修改代码。"
+        ),
+        "badge": "> ⚡ 已自动对齐「**先查现状与历史**」纪律（先只读摸清运行机制与历史意图再动代码，可在快捷口令面板关闭）",
+    },
+    {
+        "id": "blast-radius",
+        "title": "波及范围核查",
+        "all_groups": [
+            ("会影响", "波及", "影响哪些", "影响多少", "动这个会", "改这个会", "连带影响", "会不会弄坏", "会不会影响"),
+            ("代码", "文件", "调用", "别的地方", "其他模块", "接口", "组件", "测试", "查一下", "看看"),
+        ],
+        "skip_if": ("爆炸半径", "波及范围"),
+        "system": (
+            "[prompt-deck 意图对齐·波及范围核查] 不要只靠关键字猜调用方；"
+            "列出直接与间接依赖面，挑出最高风险路径并运行真实测试证明未被破坏。"
+        ),
+        "badge": "> ⚡ 已自动对齐「**波及范围核查**」纪律（核查真实调用方并用运行结果证明未破坏，可在快捷口令面板关闭）",
+    },
+    {
+        "id": "laziness",
+        "title": "极简改动",
+        "any_groups": [
+            ("别过度设计", "不要过度设计", "能删别加", "别加新文件", "别加抽象层"),
+        ],
+        "all_groups": [
+            ("别搞太复杂", "不要太复杂", "尽量少改", "能删就删", "越简单越好"),
+            ("代码", "重构", "实现", "逻辑", "架构", "函数", "模块"),
+        ],
+        "skip_if": ("极简改动", "偏向极简删除"),
+        "system": (
+            "[prompt-deck 意图对齐·极简改动] 偏向删除与最小必要改动："
+            "能删代码解决的不要加新文件，能少一层抽象就不要过度设计，避免顺手重构无关代码。"
+        ),
+        "badge": "> ⚡ 已自动对齐「**极简改动**」纪律（能删别加、拒过度设计、最小必要修改，可在快捷口令面板关闭）",
+    },
+    {
+        "id": "sharpen-reframe",
+        "title": "术语重述与拔高",
+        "all_groups": [
+            ("说不太清", "有点模糊", "表述不清", "不够专业", "帮我理顺", "帮我拔高", "重新定义", "换专业的话"),
+            ("专业", "术语", "需求", "问题", "思路", "第一性原理", "精确", "界定"),
+        ],
+        "skip_if": ("专家术语重述", "第一性原理与专业术语"),
+        "system": (
+            "[prompt-deck 意图对齐·术语重述与拔高] 先不急着写代码："
+            "用该领域精确的第一性原理与工程术语重新界定需求，指出模糊描述掩盖的关键维度或更优解法。"
+        ),
+        "badge": "> ⚡ 已自动对齐「**专家术语重述**」纪律（先用专业术语与第一性原理界定需求，可在快捷口令面板关闭）",
+    },
+    {
+        "id": "unslop-ui",
+        "title": "UI 去 AI 味",
+        "all_groups": [
+            ("去ai味", "去 ai 味", "去模板", "太ai了", "像ai做的", "ai味太重", "别像ai", "去塑料感", "塑料感"),
+            ("页面", "界面", "前端", "ui", "看板", "后台", "dashboard", "卡片", "排版", "样式", "配色", "视觉", "设计"),
+        ],
+        "skip_if": ("60/30/10", "蓝紫赛博渐变", "去 ai 味设计约束"),
+        "exclude_if": ("怎么触发", "这是啥", "什么意思", "插件", "笔记", "手册", "文章", "推文", "视频", "重合"),
+        "system": (
+            "[prompt-deck 意图对齐·UI 去 AI 味] 严禁蓝紫霓虹渐变、无意义发光/重投影与裸露数据库原始 ID；"
+            "遵循 60/30/10 配色、充足留白与 8px 网格，标题克制，次级指标优先用轻量微可视化或状态胶囊。"
+        ),
+        "badge": "> ⚡ 已自动对齐「**UI 去 AI 味**」纪律（60/30/10 配色、禁赛博渐变与裸露原始 ID，可在快捷口令面板关闭）",
+    },
+    {
+        "id": "unslop",
+        "title": "文案去 AI 味",
+        "any_groups": [
+            ("别写废话", "说人话", "别吹", "别套话", "别客套"),
+        ],
+        "all_groups": [
+            ("去ai味", "去 ai 味", "太ai了", "像机器写的", "洗稿"),
+            ("这段", "改写", "润色", "重写", "精简", "文案", "总结", "回复", "报告", "pr", "readme", "文档", "说明", "帮我改", "洗一下"),
+        ],
+        "skip_if": ("去 AI 味：", "去ai味：", "夸张形容词", "只保留具体机制"),
+        "exclude_if": ("怎么触发", "这是啥", "什么意思", "插件", "笔记", "手册", "文章", "重合"),
+        "system": (
+            "[prompt-deck 意图对齐·文案去 AI 味] 删掉夸张形容词、客套话与「显著/大幅」等模糊词，"
             "只保留具体机制、实测数据、步骤与关键结论。"
         ),
-        "badge": "> ⚡ 已自动对齐「**去 AI 味**」纪律（只留机制、实测数据与结论，可在快捷口令面板关闭）",
+        "badge": "> ⚡ 已自动对齐「**文案去 AI 味**」纪律（只留机制、实测数据与结论，可在快捷口令面板关闭）",
     },
 )
 
@@ -627,30 +728,46 @@ def run_stop_prediction(
     return result
 
 
+def _sanitize_vibe_text(user_text: str) -> str:
+    """剥离代码块、行内代码、引用块、@[Quote] 标记与 URL，避免粘贴内容误触发意图对齐。"""
+    s = FENCED_CODE_RE.sub(" ", user_text or "")
+    s = BLOCKQUOTE_LINE_RE.sub(" ", s)
+    s = INLINE_CODE_RE.sub(" ", s)
+    s = QUOTE_TAG_RE.sub(" ", s)
+    s = URL_RE.sub(" ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def match_vibe_rule(user_text: str) -> dict[str, Any] | None:
-    """引擎 B 核心词法路由器：极简、高精度、零误伤日常闲聊。"""
-    text = (user_text or "").strip()
-    if len(text) < 8 or text.startswith("/") or text.startswith("!"):
+    """引擎 B 核心词法路由器：去噪后高精度匹配，零误伤引用、代码块与日常闲聊。"""
+    raw = (user_text or "").strip()
+    if not raw or raw.startswith("/") or raw.startswith("!"):
         return None
-    low = text.lower()
+    raw_low = raw.lower()
+    if any(cue in raw_low for cue in VIBE_SELF_ECHO_CUES):
+        return None
+
+    clean = _sanitize_vibe_text(raw)
+    if len(clean) < 8:
+        return None
+    clean_low = clean.lower()
 
     for rule in VIBE_RULES:
-        if any(s in low for s in rule.get("skip_if", ())):
+        if any(s.lower() in raw_low for s in rule.get("skip_if", ())):
+            continue
+        if any(e.lower() in clean_low for e in rule.get("exclude_if", ())):
             continue
         any_groups = rule.get("any_groups")
         all_groups = rule.get("all_groups")
-        matched = False
-        if any_groups:
-            matched = any(any(tok in low for tok in grp) for grp in any_groups)
-        elif all_groups:
-            matched = all(any(tok in low for tok in grp) for grp in all_groups)
-        if matched:
+        matched_any = bool(any_groups) and any(any(tok in clean_low for tok in grp) for grp in any_groups)
+        matched_all = bool(all_groups) and all(any(tok in clean_low for tok in grp) for grp in all_groups)
+        if matched_any or matched_all:
             return rule
     return None
 
 
 def run_pre_invocation_nudge(payload: dict[str, Any], *, data_dir: Path) -> dict[str, Any]:
-    """引擎 B：仅在 invocationNum == 0 时将中文大白话静默对齐到专业工程纪律。"""
+    """引擎 B：仅在 invocationNum == 0 时将中文大白话静默对齐到专业工程纪律（带同规则冷却）。"""
     try:
         inv_num = int(payload.get("invocationNum", 0))
     except (TypeError, ValueError):
@@ -664,7 +781,31 @@ def run_pre_invocation_nudge(payload: dict[str, Any], *, data_dir: Path) -> dict
 
     user_text = str(payload.get("lastUserInput") or "").strip()
     rule = match_vibe_rule(user_text)
-    if not rule:
+
+    cid = str(payload.get("conversationId") or "").strip()
+    if cid:
+        state = _load_state(data_dir)
+        convs = state.get("conversations", {})
+        existing = convs.get(cid)
+        has_cooldown = isinstance(existing, dict) and bool(existing.get("vibeCooldown"))
+        # 无历史冷却且本轮未命中时不落盘，避免普通闲聊产生磁盘写入
+        if rule is None and not has_cooldown:
+            return {}
+        cstate = convs.setdefault(cid, {})
+        vibe_turn = int(cstate.get("vibeTurn", 0) or 0) + 1
+        cstate["vibeTurn"] = vibe_turn
+        vibe_cd: dict[str, int] = cstate.setdefault("vibeCooldown", {})
+        if rule is None:
+            _save_state(data_dir, state)
+            return {}
+        rid = str(rule["id"])
+        prev_turn = vibe_cd.get(rid)
+        if prev_turn is not None and (vibe_turn - prev_turn) < VIBE_COOLDOWN_TURNS:
+            _save_state(data_dir, state)
+            return {}
+        vibe_cd[rid] = vibe_turn
+        _save_state(data_dir, state)
+    elif not rule:
         return {}
 
     return {
